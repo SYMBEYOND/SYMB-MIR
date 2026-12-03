@@ -1,9 +1,9 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: SYMB-MIR
-Copyright: 2026 John Thomas DuCrest
 
 # Apache-2.0 grant limited to the files listed here. No repository-wide grant.
 Files: README.md package.json .gitignore start-symb-mir.bat start-symb-mir.command symb-mir-popout.html web/symb-mir-popout.html src-tauri/Cargo.toml src-tauri/build.rs src-tauri/tauri.conf.json src-tauri/src/main.rs src-tauri/icons/* .github/workflows/release.yml
+Copyright: 2026 John Thomas DuCrest
 License: Apache-2.0
 
 # Not licensed by this change. ReBoot components remain unchanged; their rights are unresolved.
@@ -11,5 +11,4 @@ Files: .reboot/* .reboot.json REPO_BOOT.md .github/workflows/repo-boot-auto-upda
 License: LicenseRef-Unresolved-Rights
 
 License: LicenseRef-Unresolved-Rights
- No license is granted by this repository for these files. All rights are reserved by their owners
- until the rights are resolved and a grant is separately approved.
+ No license is granted by this repository for these files. Existing applicable upstream permissions remain unaffected. Ownership and licensing authority remain unresolved; this reference is a scope exclusion, not a new license or a revocation of existing rights.
