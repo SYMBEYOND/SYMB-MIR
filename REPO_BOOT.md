@@ -39,7 +39,7 @@ Engine: `1.0.0-rc1`
 Configuration schema: `1`
 Managed-output schema: `1`
 Branch: `main`
-Meaningful source commit: `2b1e0ba58415e131efecf55b55b150c1638b3165`
+Meaningful source commit: `0d5009c36e169fc808f62592237f6b1708bf6fc2`
 Working tree dirty: `NO`
 
 ### Human-approved repository context
