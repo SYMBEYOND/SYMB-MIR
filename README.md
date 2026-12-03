@@ -79,3 +79,7 @@ ReBoot does not replace good documentation, tests, or version control. It gives 
 | `src-tauri/` | The Rust native shell (Tauri) |
 | `.github/workflows/release.yml` | Cloud build for Mac and Windows releases |
 | `start-symb-mir.command` / `.bat` | Local launch scripts, Mac and Windows |
+
+## License
+
+The original material identified in [`.reuse/dep5`](.reuse/dep5) is licensed under [Apache-2.0](LICENSES/Apache-2.0.txt) within the licensor's rights. This is a file-scoped grant, not a repository-wide license. ReBoot components and other unlisted material are not covered by this grant. Existing applicable upstream permissions and third-party rights remain unchanged.
