@@ -1,0 +1,38 @@
+name: Mac desktop candidate
+on:
+  push:
+    branches:
+      - fix/teleprompter-recording-workflow
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac-app:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Install frontend dependencies
+        run: npm install
+      - name: Build universal Mac app
+        run: npm run tauri build -- --target universal-apple-darwin --bundles app
+      - name: Inspect and archive
+        run: |
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/SYMB-MIR.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :NSCameraUsageDescription' "$APP/Contents/Info.plist"
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")
+          lipo -verify_arch arm64 x86_64 "$APP/Contents/MacOS/$EXEC"
+          ditto -c -k --keepParent "$APP" SYMB-MIR-Mac-candidate.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SYMB-MIR-Mac-candidate
+          path: SYMB-MIR-Mac-candidate.zip
+          if-no-files-found: error
+          retention-days: 7
