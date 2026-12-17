@@ -2,6 +2,7 @@ name: Mac desktop candidate
 on:
   push:
     branches:
+      - main
       - fix/teleprompter-recording-workflow
   workflow_dispatch:
 permissions:
