@@ -12,5 +12,5 @@ echo SYMB-MIR - serving %cd% on port %PORT%
 echo Leave this window open while you record. Close it to stop.
 echo.
 
-start "" http://localhost:%PORT%/web/symb-mir-popout.html
-python -m http.server %PORT%
+start "" http://localhost:%PORT%/symb-mir-popout.html
+python -m http.server %PORT% --bind 127.0.0.1 --directory web
