@@ -61,6 +61,17 @@
   #scroll p{margin:0 0 .55em;font-weight:500;font-size:30px;line-height:1.4;letter-spacing:-.02em;
             text-wrap:pretty;color:rgba(243,245,254,.94)}
   #scroll p.em{color:var(--a200)}
+  #scroll p{overflow-wrap:anywhere;white-space:pre-wrap}
+  #scriptDialog{width:min(650px,94vw);max-height:90vh;padding:20px;background:var(--surface);color:var(--text);border:1px solid var(--divider);border-radius:12px}
+  #scriptDialog::backdrop{background:rgba(0,0,0,.65)}
+  #scriptDialog h2{font-size:18px;margin:0 0 12px}
+  #scriptText{display:block;width:100%;height:min(44vh,360px);resize:vertical;background:var(--bg);color:var(--text);font:inherit;line-height:1.5;border:1px solid var(--divider);border-radius:8px;padding:12px}
+  #scriptActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  #scriptStatus{font-size:12px;color:var(--n400);min-height:1.3em;margin:8px 0 0}
+  #saveScript{margin-left:auto}
+  #scriptBtn{color:var(--a200)}
+  #counter{min-width:4ch}
+  @media(max-width:520px){#bar .note,#keys{display:none}#dockCtl .grow{margin-left:0}input[type=range]{width:90px}}
   #readline{position:absolute;left:0;right:0;top:50%;display:flex;align-items:center;pointer-events:none}
   #readline s{width:22px;height:2px;flex:none;background:var(--accent)}
   #readline i{flex:1;height:1px;background:linear-gradient(to right,rgba(145,132,217,.4),transparent 42%,transparent 58%,rgba(145,132,217,.4))}
@@ -115,19 +126,20 @@
   <span class="mode" id="modeLabel">Double View</span>
   <span class="note">local camera · no upload</span>
   <span class="right">
-    <span id="pinLabel" class="on">KEEP FRONT</span>
-    <button id="pin" class="on" title="Keep this window above other windows"><span></span></button>
+    <span id="pinLabel">BROWSER WINDOW</span>
+    <button id="pin" hidden title="Keep this window above other windows" aria-label="Keep window above other windows"><span></span></button>
   </span>
 </div>
 
 <!-- PROMPT — top, closest to your lens -->
 <div id="dock">
   <div id="dockBody">
-    <div id="scroll" contenteditable="true" spellcheck="false"></div>
+    <div id="scroll" aria-label="Teleprompter script"></div>
     <div id="readline"><s></s><i></i><s></s></div>
     <div id="sbar"><i></i></div>
   </div>
   <div id="dockCtl">
+    <button class="cbtn" id="scriptBtn">Script</button>
     <button class="cbtn" id="runBtn" style="min-width:96px">▶ SCROLL</button>
     <button class="cbtn" id="topBtn" style="min-width:32px" title="Back to top">↑</button>
     <button class="cbtn" id="backBtn" style="min-width:32px" title="Undo — back to where you were">—</button>
@@ -135,6 +147,7 @@
       <span class="lbl">SPEED</span>
       <input type="range" id="wpmRange" min="40" max="260" step="5" value="140">
       <span id="spw">140 wpm</span>
+      <span id="counter" aria-label="Script progress">0%</span>
       <span class="vr"></span>
       <span class="lbl">SIZE</span>
       <button class="cbtn" id="smallBtn" style="min-width:28px;min-height:26px;padding:0">A−</button>
@@ -172,6 +185,18 @@
   <span id="keys">1·2·3 view · F fit · SPACE scroll · ↑↓ speed · S snapshot</span>
 </div>
 
+<dialog id="scriptDialog">
+  <h2>Edit script</h2>
+  <label for="scriptText" class="lbl">PASTE YOUR SCRIPT OR SPEAKING OUTLINE</label>
+  <textarea id="scriptText" spellcheck="true" placeholder="Paste your script here…"></textarea>
+  <p id="scriptStatus" role="status"></p>
+  <div id="scriptActions">
+    <button class="cbtn" id="importScript">Import .txt</button>
+    <input type="file" id="scriptFile" accept=".txt,text/plain" hidden>
+    <button class="cbtn" id="cancelScript">Cancel</button>
+    <button class="cbtn on" id="saveScript">Apply &amp; save</button>
+  </div>
+</dialog>
 <script>
 'use strict';
 
@@ -198,17 +223,30 @@ const LINES = [
 
 const $ = s => document.querySelector(s);
 const state = {
-  mode: 'double', fill: true, prompt: true, pinned: true,
+  mode: 'double', fill: true, prompt: true, pinned: false,
   running: false, wpm: 140, size: 30, dockH: 190
 };
 let stream = null, dz = null, offset = 0, lastT = 0, prevOffset = 0;
+let cameraPending = false;
+const STORAGE_KEY = 'symb-mir.script.v1';
+const demoScript = LINES.map(l => l.t).join('\n');
+let scriptText = demoScript;
+let wordCount = 0;
+try {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved !== null) scriptText = saved;
+} catch (_) { /* Session still works without local storage. */ }
 
 const mirrorVid  = $('#mirrorView video');
 const realityVid = $('#realityView video');
 
 /* ── camera ───────────────────────────────────────────────────────────── */
 async function startCam() {
+  if (cameraPending || stream) return;
+  cameraPending = true;
+  $("#camBtn").disabled = true;
   try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera API unavailable');
     stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280 }, audio: false });
     mirrorVid.srcObject = stream;
     realityVid.srcObject = stream;
@@ -240,9 +278,13 @@ async function startCam() {
         ? '<code>python3 -m http.server 8000</code><code>http://localhost:8000/symb-mir-popout.html</code>'
         : '');
     console.warn('[SYMB-MIR] getUserMedia failed:', name, err);
+  } finally {
+    cameraPending = false;
+    $('#camBtn').disabled = false;
   }
 }
 $('#camBtn').addEventListener('click', startCam);
+window.addEventListener('pagehide', e => { if (!e.persisted) stream?.getTracks().forEach(t => t.stop()); });
 
 /* ── the perspectives ─────────────────────────────────────────────────── */
 function renderStage() {
@@ -264,9 +306,44 @@ $('#fitBtn').addEventListener('click', () => { state.fill = !state.fill; renderS
 
 /* ── prompt — one continuous scroll, paced in words per minute ─────────── */
 function buildScript() {
-  $('#scroll').innerHTML = LINES.map(l =>
-    '<p' + (l.e ? ' class="em"' : '') + '>' + l.t + '</p>').join('');
+  const container = $('#scroll');
+  container.replaceChildren();
+  wordCount = scriptText.trim() ? scriptText.trim().split(/\s+/u).length : 0;
+  const lines = scriptText.split(/\r?\n/);
+  for (const line of lines) {
+    const p = document.createElement('p');
+    p.textContent = line || '\u00a0';
+    container.appendChild(p);
+  }
 }
+const editor = $('#scriptDialog');
+$('#scriptBtn').addEventListener('click', () => {
+  stopRun();
+  $('#scriptText').value = scriptText;
+  $('#scriptStatus').textContent = scriptText === demoScript ? 'Sample script — replace it with your own.' : 'Your script stays on this device.';
+  editor.showModal();
+  $('#scriptText').focus();
+});
+$('#cancelScript').addEventListener('click', () => editor.close());
+$('#importScript').addEventListener('click', () => $('#scriptFile').click());
+$('#scriptFile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try { $('#scriptText').value = await file.text(); $('#scriptStatus').textContent = 'Imported. Apply to use this script.'; }
+  catch (_) { $('#scriptStatus').textContent = 'Could not read the file.'; }
+  e.target.value = '';
+});
+$('#saveScript').addEventListener('click', () => {
+  scriptText = $('#scriptText').value;
+  if (!scriptText.trim()) { $('#scriptStatus').textContent = 'Enter some text first.'; return; }
+  try { localStorage.setItem(STORAGE_KEY, scriptText); }
+  catch (_) { window.alert('Script applied for this session only. Local storage is unavailable.'); }
+  buildScript();
+  prevOffset = 0;
+  offset = 0;
+  renderPrompt();
+  editor.close();
+});
 
 function renderPrompt() {
   $('#scroll').style.fontSize = state.size + 'px';
@@ -280,25 +357,27 @@ function renderPrompt() {
   $('#promptBtn').classList.toggle('on', state.prompt);
   // keep the first line parked on the reading line before you start
   $('#scroll').style.paddingTop = Math.round($('#dockBody').clientHeight * 0.42) + 'px';
-  $('#scroll').style.paddingBottom = Math.round($('#dockBody').clientHeight * 0.62) + 'px';
-  updateScrollbar();
+  $('#scroll').style.paddingBottom = Math.round($('#dockBody').clientHeight * 0.45) + 'px';
+  if (state.prompt) setOffset(offset);
 }
 
 function tick(now) {
   const dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0;
   lastT = now;
   if (state.running) {
-    // px/sec derived from reading pace: wpm ÷ 60 words per second, ~9 words a line
-    offset += (state.wpm / 60) * (state.size * 1.4 / 9) * dt * 3.2;
-    const max = Math.max(0, $('#scroll').scrollHeight - $('#dockBody').clientHeight * 0.5);
-    if (offset >= max) { offset = max; stopRun(); }
-    $('#scroll').style.transform = 'translateY(' + -offset + 'px)';
-    updateScrollbar();
+    const max = scrollMax();
+    setOffset(offset + (max * state.wpm / (60 * Math.max(1, wordCount))) * dt);
+    if (offset >= max) stopRun();
   }
   requestAnimationFrame(tick);
 }
 
-function startRun() { state.running = true; renderPrompt(); }
+function startRun() {
+  if (!state.prompt || !wordCount || !scrollMax()) return;
+  if (offset >= scrollMax()) setOffset(0);
+  state.running = true;
+  renderPrompt();
+}
 function stopRun()  { state.running = false; renderPrompt(); }
 function toggleRun(){ state.running ? stopRun() : startRun(); }
 function rewind() {
@@ -309,13 +388,12 @@ function rewind() {
   updateScrollbar();
 }
 function unrewind() {
-  offset = prevOffset;
-  $('#scroll').style.transform = 'translateY(' + -offset + 'px)';
-  updateScrollbar();
+  stopRun();
+  setOffset(prevOffset);
 }
 
 function scrollMax() {
-  return Math.max(0, $('#scroll').scrollHeight - $('#dockBody').clientHeight * 0.5);
+  return Math.max(0, $('#scroll').scrollHeight - $('#dockBody').clientHeight);
 }
 function updateScrollbar() {
   const total = $('#scroll').scrollHeight;
@@ -324,6 +402,7 @@ function updateScrollbar() {
   if (total <= 0 || trackH <= 0) return;
   const max = Math.max(1, scrollMax());
   const ratio = Math.min(1, Math.max(0, offset / max));
+  $('#counter').textContent = Math.round(ratio * 100) + '%';
   const thumbH = Math.max(20, Math.min(trackH, trackH * (bodyH / total)));
   $('#sbar i').style.height = thumbH + 'px';
   $('#sbar i').style.top = (ratio * (trackH - thumbH)) + 'px';
@@ -371,7 +450,7 @@ document.addEventListener('mouseup', () => { sbDrag = null; });
 $('#runBtn').addEventListener('click', toggleRun);
 $('#topBtn').addEventListener('click', rewind);
 $('#backBtn').addEventListener('click', unrewind);
-$('#promptBtn').addEventListener('click', () => { state.prompt = !state.prompt; renderPrompt(); });
+$('#promptBtn').addEventListener('click', () => { state.prompt = !state.prompt; if (!state.prompt) state.running = false; renderPrompt(); });
 $('#smallBtn').addEventListener('click', () => { state.size = Math.max(16, state.size - 3); renderPrompt(); });
 $('#bigBtn').addEventListener('click', () => { state.size = Math.min(72, state.size + 3); renderPrompt(); });
 $('#wpmRange').addEventListener('input', e => { state.wpm = +e.target.value; renderPrompt(); });
@@ -388,18 +467,20 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('mouseup', () => { dz = null; });
 
 /* ── keep front ───────────────────────────────────────────────────────── */
-$('#pin').addEventListener('click', async () => {
-  state.pinned = !state.pinned;
-  $('#pin').classList.toggle('on', state.pinned);
-  $('#pinLabel').classList.toggle('on', state.pinned);
-  $('#pinLabel').textContent = state.pinned ? 'KEEP FRONT' : 'NORMAL';
-  // Tauri/Electron shell: real always-on-top.
-  try {
-    if (window.__TAURI__ && window.__TAURI__.window) {
-      await window.__TAURI__.window.appWindow.setAlwaysOnTop(state.pinned);
-    }
-  } catch (err) { console.warn('always-on-top unavailable in the browser:', err); }
-});
+const nativeWindow = window.__TAURI__?.window?.appWindow;
+if (nativeWindow) {
+  $('#pin').hidden = false;
+  $('#pinLabel').textContent = 'NORMAL';
+  $('#pin').addEventListener('click', async () => {
+    try {
+      await nativeWindow.setAlwaysOnTop(!state.pinned);
+      state.pinned = !state.pinned;
+      $('#pin').classList.toggle('on', state.pinned);
+      $('#pinLabel').classList.toggle('on', state.pinned);
+      $('#pinLabel').textContent = state.pinned ? 'KEEP FRONT' : 'NORMAL';
+    } catch (_) { $('#pinLabel').textContent = 'PIN UNAVAILABLE'; }
+  });
+}
 
 /* ── snapshot ─────────────────────────────────────────────────────────── */
 $('#snapBtn').addEventListener('click', () => {
@@ -427,7 +508,7 @@ $('#snapBtn').addEventListener('click', () => {
 
 /* ── keys ─────────────────────────────────────────────────────────────── */
 document.addEventListener('keydown', e => {
-  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (editor.open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (e.code === 'Space') { e.preventDefault(); toggleRun(); return; }
   if (e.key === 'ArrowUp')   { e.preventDefault(); state.wpm = Math.min(260, state.wpm + 5); renderPrompt(); return; }
