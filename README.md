@@ -1,39 +1,29 @@
-# SYMB-MIR — Tauri Shell
+# SYMB-MIR — Desktop teleprompter
 
-This wraps `symb-mir-popout.html` in a native app, so the camera works
-with zero server, zero port, zero Terminal window, zero browser tab.
-Download it, double-click it, it works.
+SYMB-MIR is a movable, resizable native camera-and-prompt window. It is intended to sit near the camera lens, in front of your recording application. It does not record video or audio.
 
-## The easy path: let GitHub build it for you
+## Mac desktop rehearsal
 
-You never need Rust installed on your own machine for this. A workflow
-at `.github/workflows/release.yml` builds a real Mac app and a real
-Windows app in the cloud every time you push a version tag.
+Use the Mac desktop build artifact from the candidate branch's **Actions** run, when available. Unzip it and open the app. The candidate is a development build, not a notarized public release. Alternatively, from the checked-out source with Node, Rust and Xcode command line tools installed:
 
-1. Push this whole folder to the SYMB-MIR repo (as-is — no setup step
-   needed first).
-2. Tag a release:
-   ```
-   git tag v0.1.0
-   git push origin v0.1.0
-   ```
-3. Wait a few minutes. Check the **Actions** tab on GitHub — you'll see
-   it building for both macOS and Windows.
-4. When it finishes, go to the repo's **Releases** page. You'll find:
-   - a `.dmg` (Mac) — double-click, drag to Applications, done
-   - a `.msi` or `.exe` (Windows) — double-click, done
-   
-   No port. No Terminal. No Python. Just an app.
+```sh
+npm install
+npm run tauri build -- --bundles app
+open src-tauri/target/release/bundle/macos/SYMB-MIR.app
+```
 
-The release is created as a **draft** on purpose — review it, then
-click "Publish" on GitHub when you're happy with it. Anyone you share
-the Releases link with downloads a real app from there.
+- **Keep Front** starts enabled in the native window; toggle to return to normal window stacking.
+- **Camera on** requests permission, and the camera menu lists available cameras. Select the USB Camera for an Amcrest USB webcam; the current choice is remembered locally. Actual negotiated resolution and frame rate appear next to the controls, when reported by the device.
+- **Prompt only** releases the webcam and hides the preview so a separate recorder can own the camera. Show preview restores the camera area without automatically grabbing the camera.
+- **Script** imports or pastes text. Use Space to start/pause and adjust WPM and size.
+
+The physical camera and native window require validation on a Mac before release. No release tag is required to test the candidate.
 
 ## Recording workflow (local browser)
 
 On macOS run `start-symb-mir.command` (or `bash start-symb-mir.command` from Terminal). On Windows use `start-symb-mir.bat`. The launchers serve only the web folder on loopback.
 
-1. Allow camera access.
+1. Click Camera on and allow camera access; select the desired camera.
 2. Click **Script**, paste your speaking outline or import a plain-text file, then Apply & save.
 3. Set size and approximate WPM; Space starts or pauses scrolling. Up arrow adjusts speed; R rewinds. The on-screen up button rewinds and the dash restores the previous position.
 4. Choose Mirror, Reality, or Double. Use a separate recording application for the actual video and microphone; SYMB-MIR previews the camera and takes PNG snapshots, not video recordings.
