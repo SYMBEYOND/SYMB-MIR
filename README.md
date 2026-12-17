@@ -29,6 +29,17 @@ The release is created as a **draft** on purpose — review it, then
 click "Publish" on GitHub when you're happy with it. Anyone you share
 the Releases link with downloads a real app from there.
 
+## Recording workflow (local browser)
+
+On macOS run `start-symb-mir.command` (or `bash start-symb-mir.command` from Terminal). On Windows use `start-symb-mir.bat`. The launchers serve only the web folder on loopback.
+
+1. Allow camera access.
+2. Click **Script**, paste your speaking outline or import a plain-text file, then Apply & save.
+3. Set size and approximate WPM; Space starts or pauses scrolling. Up arrow adjusts speed; R rewinds. The on-screen up button rewinds and the dash restores the previous position.
+4. Choose Mirror, Reality, or Double. Use a separate recording application for the actual video and microphone; SYMB-MIR previews the camera and takes PNG snapshots, not video recordings.
+
+The latest script is kept in local browser storage for the same browser and localhost port. Keep a separate source copy of important scripts. The browser does not provide an always-on-top window. Native camera and pin behavior require separate desktop validation.
+
 ## What's here
 - `symb-mir-popout.html` — your file, with the — undo button and the
   grabbable/wheel-scrollable prompt scrollbar.
