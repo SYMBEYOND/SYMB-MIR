@@ -1,33 +1,34 @@
-# SYMB-MIR — Tauri Shell
+# SYMB-MIR — Desktop teleprompter
 
-This wraps `symb-mir-popout.html` in a native app, so the camera works
-with zero server, zero port, zero Terminal window, zero browser tab.
-Download it, double-click it, it works.
+SYMB-MIR is a movable, resizable native camera-and-prompt window. It is intended to sit near the camera lens, in front of your recording application. It does not record video or audio.
 
-## The easy path: let GitHub build it for you
+## macOS desktop app
 
-You never need Rust installed on your own machine for this. A workflow
-at `.github/workflows/release.yml` builds a real Mac app and a real
-Windows app in the cloud every time you push a version tag.
+Open the [Mac desktop workflow](https://github.com/SYMBEYOND/SYMB-MIR/actions/workflows/mac-candidate.yml) in GitHub Actions and download `SYMB-MIR-Mac-candidate` from a successful run on `main`, when available. Extract the ZIP archive(s), then move `SYMB-MIR.app` to Applications and open it. This is a development build, not a notarized public release. Alternatively, from the checked-out source with Node, Rust and Xcode command line tools installed:
 
-1. Push this whole folder to the SYMB-MIR repo (as-is — no setup step
-   needed first).
-2. Tag a release:
-   ```
-   git tag v0.1.0
-   git push origin v0.1.0
-   ```
-3. Wait a few minutes. Check the **Actions** tab on GitHub — you'll see
-   it building for both macOS and Windows.
-4. When it finishes, go to the repo's **Releases** page. You'll find:
-   - a `.dmg` (Mac) — double-click, drag to Applications, done
-   - a `.msi` or `.exe` (Windows) — double-click, done
-   
-   No port. No Terminal. No Python. Just an app.
+```sh
+npm install
+npm run tauri build -- --bundles app
+open src-tauri/target/release/bundle/macos/SYMB-MIR.app
+```
 
-The release is created as a **draft** on purpose — review it, then
-click "Publish" on GitHub when you're happy with it. Anyone you share
-the Releases link with downloads a real app from there.
+- **Keep Front** starts enabled in the native window; toggle to return to normal window stacking.
+- **Camera on** requests permission, and the camera menu lists available cameras. Select the USB Camera for an Amcrest USB webcam; the current choice is remembered locally. Actual negotiated resolution and frame rate appear next to the controls, when reported by the device.
+- **Prompt only** releases the webcam and hides the preview so a separate recorder can own the camera. Show preview restores the camera area without automatically grabbing the camera.
+- **Script** imports or pastes text. Use Space to start/pause and adjust WPM and size.
+
+Native Apple Silicon macOS build and FaceTime HD camera preview (1920×1080, 30 fps) were demonstrated on December 17, 2026. External Amcrest camera, physical always-on-top behavior, native scrolling and external recorder coexistence remain to be fully validated. Windows and Intel Mac runtime validation are outstanding. No release tag is required to build or test.
+
+## Optional browser fallback
+
+On macOS run `start-symb-mir.command` (or `bash start-symb-mir.command` from Terminal). On Windows use `start-symb-mir.bat`. The launchers serve only the web folder on loopback.
+
+1. Click Camera on and allow camera access; select the desired camera.
+2. Click **Script**, paste your speaking outline or import a plain-text file, then Apply & save.
+3. Set size and approximate WPM; Space starts or pauses scrolling. Up arrow adjusts speed; R rewinds. The on-screen up button rewinds and the dash restores the previous position.
+4. Choose Mirror, Reality, or Double. Use a separate recording application for the actual video and microphone; SYMB-MIR previews the camera and takes PNG snapshots, not video recordings.
+
+The latest script is kept in local browser storage for the same browser and localhost port. Keep a separate source copy of important scripts. The browser does not provide an always-on-top window. Native camera and pin behavior require separate desktop validation.
 
 ## What's here
 - `symb-mir-popout.html` — your file, with the — undo button and the
@@ -42,10 +43,10 @@ the Releases link with downloads a real app from there.
 
 ## If you'd rather build locally instead of on GitHub
 1. Install Rust: https://www.rust-lang.org/tools/install
-2. `npm install`
-3. `npm run tauri dev` (test with hot reload) or `npm run tauri build`
-   (produces the same `.app`/`.exe` under
-   `src-tauri/target/release/bundle/`)
+2. Install Node.js and the OS-specific build prerequisites; on macOS use Xcode command line tools.
+3. Run `npm install`, then `npm run tauri build` or the app-only command above.
+
+The Cargo release build override disables stripping of build-time proc-macro libraries, preserving the workaround used in the successful macOS build.
 
 ## To use a real logo instead of the placeholder icon
 Once you have a logo image, either locally (with Rust installed) or

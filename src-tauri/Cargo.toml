@@ -14,3 +14,7 @@ tauri = { version = "1", features = ["window-set-always-on-top"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
+
+# Prevent release stripping of build-time proc-macro libraries on macOS.
+[profile.release.build-override]
+strip = "none"

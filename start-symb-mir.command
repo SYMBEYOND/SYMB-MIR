@@ -13,10 +13,10 @@ echo "SYMB-MIR — serving $(pwd) on port $PORT"
 echo "Leave this window open while you record. Close it to stop."
 echo ""
 
-python3 -m http.server "$PORT" >/dev/null 2>&1 &
+python3 -m http.server "$PORT" --bind 127.0.0.1 --directory web >/dev/null 2>&1 &
 SERVER_PID=$!
 sleep 1
-open "http://localhost:$PORT/web/symb-mir-popout.html"
+open "http://localhost:$PORT/symb-mir-popout.html"
 
 trap 'kill $SERVER_PID 2>/dev/null' EXIT
 wait $SERVER_PID

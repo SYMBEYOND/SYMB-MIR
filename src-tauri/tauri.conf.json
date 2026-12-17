@@ -3,7 +3,8 @@
     "distDir": "../web",
     "devPath": "../web",
     "beforeDevCommand": "",
-    "beforeBuildCommand": ""
+    "beforeBuildCommand": "",
+    "withGlobalTauri": true
   },
   "package": {
     "productName": "SYMB-MIR",
@@ -27,7 +28,11 @@
         "icons/128x128@2x.png",
         "icons/icon.icns",
         "icons/icon.ico"
-      ]
+      ],
+      "macOS": {
+        "entitlements": "Entitlements.plist",
+        "minimumSystemVersion": "12.0"
+      }
     },
     "security": {
       "csp": null
@@ -36,12 +41,13 @@
       {
         "title": "SYMB-MIR",
         "url": "symb-mir-popout.html",
-        "width": 900,
-        "height": 640,
-        "minWidth": 640,
-        "minHeight": 420,
+        "width": 680,
+        "height": 490,
+        "minWidth": 420,
+        "minHeight": 300,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "alwaysOnTop": true
       }
     ]
   }
