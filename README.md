@@ -1,5 +1,7 @@
 # SYMB-MIR — Desktop teleprompter
 
+<img src="assets/symb-mir-icon.png" width="128" alt="SYMB-MIR app icon">
+
 SYMB-MIR is a movable, resizable native camera-and-prompt window. It is intended to sit near the camera lens, in front of your recording application. It does not record video or audio.
 
 ## macOS desktop app
@@ -36,8 +38,7 @@ The latest script is kept in local browser storage for the same browser and loca
 - `src-tauri/` — the Rust shell. `main.rs` does nothing but boot the
   window; the only native permission wired in is `setAlwaysOnTop`,
   which is what your Keep Front button already calls.
-- `src-tauri/icons/` — a placeholder icon set (dark square, purple
-  ring) in every format Tauri needs. Swap it anytime — see below.
+- `src-tauri/icons/` — SYMB-MIR's blue/orange mirrored camera identity in native app icon formats.
 - `.github/workflows/release.yml` — the cloud build.
 - `package.json` — just enough to run the Tauri CLI via npm.
 
@@ -48,14 +49,9 @@ The latest script is kept in local browser storage for the same browser and loca
 
 The Cargo release build override disables stripping of build-time proc-macro libraries, preserving the workaround used in the successful macOS build.
 
-## To use a real logo instead of the placeholder icon
-Once you have a logo image, either locally (with Rust installed) or
-you can ask me to regenerate it from an image you upload:
-```
-npm run tauri icon path/to/your-logo.png
-```
-That overwrites everything in `src-tauri/icons/` with the correct
-sizes automatically — no need to touch `tauri.conf.json` again.
+## App icon
+
+The approved icon source is `assets/symb-mir-icon.png`. To regenerate platform icons, run `npm run tauri icon -- assets/symb-mir-icon.png` from the repository root. Rebuild the app to see the new icon.
 
 ## Using an AI assistant?
 
