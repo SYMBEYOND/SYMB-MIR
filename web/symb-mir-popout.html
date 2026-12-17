@@ -54,6 +54,12 @@
   /* prompt dock — TOP */
   #dock{flex:none;display:flex;flex-direction:column;height:190px;background:var(--n900)}
   #dock.off{display:none}
+  body.prompt-only #dock{flex:1;height:auto!important}
+  body.prompt-only #stage,body.prompt-only #grip{display:none}
+  #cameraSelect{max-width:180px;min-width:100px;color:var(--text);background:var(--bg);border:1px solid var(--divider);border-radius:6px;padding:4px;font:inherit;font-size:11px}
+  #cameraStatus{font-size:10px;color:var(--n400);white-space:nowrap}
+  #ctl .cameraControls{display:flex;align-items:center;gap:6px;max-width:100%;flex-wrap:wrap}
+  @media(max-width:720px){#keys,#bar .note{display:none}#dockCtl .grow{margin-left:0}}
   #dockBody{position:relative;flex:1;min-height:0;overflow:hidden;
             -webkit-mask-image:linear-gradient(to bottom,transparent,#000 14%,#000 86%,transparent);
             mask-image:linear-gradient(to bottom,transparent,#000 14%,#000 86%,transparent)}
@@ -168,9 +174,9 @@
     <div class="chip"><span class="tag">REALITY — what they see</span></div>
   </div>
   <div id="camOff">
-    <p id="camMsg">Launching local camera…</p>
+    <p id="camMsg">Camera off</p>
     <div id="camWhy"></div>
-    <button class="cbtn" id="camBtn">Grant camera access</button>
+    <button class="cbtn" id="camBtn">Enable camera</button>
   </div>
 </div>
 
@@ -182,6 +188,7 @@
   <button class="cbtn" id="fitBtn" title="Fit letterboxes, Fill crops">Fit</button>
   <button class="cbtn on" id="promptBtn" title="Show the prompt dock">Prompt</button>
   <button class="cbtn" id="snapBtn" title="Save a PNG of the stage">Snapshot</button>
+  <span class="cameraControls"><select id="cameraSelect" aria-label="Camera"><option value="">Default camera</option></select><button class="cbtn" id="cameraToggle">Camera on</button><button class="cbtn" id="previewBtn" title="Hide camera and release it for recording">Prompt only</button><span id="cameraStatus" role="status">Off</span></span>
   <span id="keys">1·2·3 view · F fit · SPACE scroll · ↑↓ speed · S snapshot</span>
 </div>
 
@@ -241,50 +248,107 @@ const mirrorVid  = $('#mirrorView video');
 const realityVid = $('#realityView video');
 
 /* ── camera ───────────────────────────────────────────────────────────── */
+const CAMERA_KEY = 'symb-mir.camera.v1';
+let selectedCamera = '';
+try { selectedCamera = localStorage.getItem(CAMERA_KEY) || ''; } catch (_) {}
+let cameraEpoch = 0;
+
+function cameraMessage(message, detail = '') {
+  $('#camOff').classList.remove('off');
+  $('#camMsg').textContent = message;
+  $('#camWhy').textContent = detail;
+}
+function setCameraUI(on) {
+  $('#cameraToggle').textContent = on ? 'Camera off' : 'Camera on';
+  $('#cameraToggle').classList.toggle('on', on);
+  if (!on) $('#cameraStatus').textContent = 'Off';
+}
+async function listCameras() {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId);
+    const select = $('#cameraSelect');
+    select.replaceChildren(new Option('Default camera', ''));
+    devices.forEach((d,i) => select.add(new Option(d.label || 'Camera ' + (i+1), d.deviceId)));
+    if (selectedCamera && !devices.some(d => d.deviceId === selectedCamera)) {
+      select.add(new Option('Previously selected camera', selectedCamera));
+    }
+    select.value = selectedCamera;
+  } catch (_) { /* Camera permission may be required before listing. */ }
+}
+function stopCam() {
+  cameraEpoch++;
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null;
+  mirrorVid.srcObject = realityVid.srcObject = null;
+  setCameraUI(false);
+  cameraMessage('Camera off', 'Enable the preview when you need it.');
+}
+function reportCamera() {
+  if (!stream) return;
+  const settings = stream.getVideoTracks()[0]?.getSettings() || {};
+  const w = settings.width || realityVid.videoWidth;
+  const h = settings.height || realityVid.videoHeight;
+  $('#cameraStatus').textContent = (w && h ? w + '×' + h : 'Live') + (settings.frameRate ? ' · ' + Math.round(settings.frameRate) + ' fps' : '');
+}
 async function startCam() {
-  if (cameraPending || stream) return;
+  if (cameraPending || stream || document.body.classList.contains('prompt-only')) return;
   cameraPending = true;
-  $("#camBtn").disabled = true;
+  const epoch = ++cameraEpoch;
+  $('#camBtn').disabled = $('#cameraToggle').disabled = $('#cameraSelect').disabled = true;
+  cameraMessage('Opening camera…', 'Allow camera access if requested.');
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera API unavailable');
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280 }, audio: false });
-    mirrorVid.srcObject = stream;
-    realityVid.srcObject = stream;
+    const video = {width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}};
+    if (selectedCamera) video.deviceId = {exact:selectedCamera};
+    const next = await navigator.mediaDevices.getUserMedia({video,audio:false});
+    if (epoch !== cameraEpoch) { next.getTracks().forEach(t=>t.stop()); return; }
+    stream = next;
+    mirrorVid.srcObject = realityVid.srcObject = stream;
+    await Promise.allSettled([mirrorVid.play(), realityVid.play()]);
+    if (epoch !== cameraEpoch) return;
+    const track = stream.getVideoTracks()[0];
+    selectedCamera = track.getSettings().deviceId || selectedCamera;
+    try { localStorage.setItem(CAMERA_KEY, selectedCamera); } catch (_) {}
+    track.addEventListener('ended', () => { if (stream === next) { stopCam(); cameraMessage('Camera disconnected','Reconnect or choose another camera.'); listCameras(); } });
     $('#camOff').classList.add('off');
+    setCameraUI(true);
+    reportCamera();
+    await listCameras();
   } catch (err) {
-    $('#camOff').classList.remove('off');
-    const name = (err && err.name) || 'Error';
-    const file = location.protocol === 'file:';
-    let msg, why;
-    if (file || !window.isSecureContext) {
-      msg = 'Browsers only hand over a camera on a secure origin — and a double-clicked file is not one.';
-      why = 'Run one line in the folder holding this file, then open the address it prints:';
-    } else if (name === 'NotAllowedError') {
-      msg = 'Camera permission was denied for this page.';
-      why = 'Click the camera icon in the address bar, allow it, then press the button below.';
-    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-      msg = 'No camera found on this machine.';
-      why = 'Plug one in, or close whatever app is holding it, then retry.';
-    } else if (name === 'NotReadableError' || name === 'TrackStartError') {
-      msg = 'The camera is busy — another app already has it.';
-      why = 'Quit Zoom / Meet / Photo Booth and press the button below.';
-    } else {
-      msg = 'Camera unavailable — ' + name;
-      why = 'Retry, or serve the file over localhost:';
-    }
-    $('#camMsg').textContent = msg;
-    $('#camWhy').innerHTML = why +
-      ((file || !window.isSecureContext || name === 'SecurityError')
-        ? '<code>python3 -m http.server 8000</code><code>http://localhost:8000/symb-mir-popout.html</code>'
-        : '');
-    console.warn('[SYMB-MIR] getUserMedia failed:', name, err);
+    if (epoch !== cameraEpoch) return;
+    stopCam();
+    const name = err?.name || 'Error';
+    const native = Boolean(window.__TAURI__);
+    if (name === 'NotAllowedError') cameraMessage('Camera access denied', native ? 'Allow SYMB-MIR in System Settings → Privacy & Security → Camera, then retry.' : 'Allow camera access for this page, then retry.');
+    else if (name === 'NotFoundError' || name === 'OverconstrainedError') cameraMessage('Selected camera unavailable','Choose another camera or reconnect it.');
+    else if (name === 'NotReadableError') cameraMessage('Camera unavailable or busy','Close Photo Booth or your recording app, then retry.');
+    else cameraMessage('Camera unavailable',err?.message || name);
+    console.warn('[SYMB-MIR] camera:', name, err);
   } finally {
     cameraPending = false;
-    $('#camBtn').disabled = false;
+    $('#camBtn').disabled = $('#cameraToggle').disabled = $('#cameraSelect').disabled = false;
   }
 }
 $('#camBtn').addEventListener('click', startCam);
-window.addEventListener('pagehide', e => { if (!e.persisted) stream?.getTracks().forEach(t => t.stop()); });
+$('#cameraToggle').addEventListener('click', () => stream ? stopCam() : startCam());
+$('#cameraSelect').addEventListener('change', async e => {
+  selectedCamera = e.target.value;
+  try { localStorage.setItem(CAMERA_KEY, selectedCamera); } catch (_) {}
+  stopCam();
+  await startCam();
+});
+$('#previewBtn').addEventListener('click', () => {
+  const only = !document.body.classList.contains('prompt-only');
+  document.body.classList.toggle('prompt-only', only);
+  $('#previewBtn').textContent = only ? 'Show preview' : 'Prompt only';
+  $('#cameraToggle').hidden = $('#cameraSelect').hidden = only;
+  if (only) { stopCam(); state.prompt = true; }
+  renderPrompt();
+});
+realityVid.addEventListener('loadedmetadata', reportCamera);
+navigator.mediaDevices?.addEventListener('devicechange', listCameras);
+window.addEventListener('pagehide', e => { if (!e.persisted) stopCam(); });
 
 /* ── the perspectives ─────────────────────────────────────────────────── */
 function renderStage() {
@@ -450,7 +514,7 @@ document.addEventListener('mouseup', () => { sbDrag = null; });
 $('#runBtn').addEventListener('click', toggleRun);
 $('#topBtn').addEventListener('click', rewind);
 $('#backBtn').addEventListener('click', unrewind);
-$('#promptBtn').addEventListener('click', () => { state.prompt = !state.prompt; if (!state.prompt) state.running = false; renderPrompt(); });
+$('#promptBtn').addEventListener('click', () => { if (document.body.classList.contains('prompt-only')) return; state.prompt = !state.prompt; if (!state.prompt) state.running = false; renderPrompt(); });
 $('#smallBtn').addEventListener('click', () => { state.size = Math.max(16, state.size - 3); renderPrompt(); });
 $('#bigBtn').addEventListener('click', () => { state.size = Math.min(72, state.size + 3); renderPrompt(); });
 $('#wpmRange').addEventListener('input', e => { state.wpm = +e.target.value; renderPrompt(); });
@@ -470,7 +534,10 @@ document.addEventListener('mouseup', () => { dz = null; });
 const nativeWindow = window.__TAURI__?.window?.appWindow;
 if (nativeWindow) {
   $('#pin').hidden = false;
-  $('#pinLabel').textContent = 'NORMAL';
+  state.pinned = true;
+  $('#pin').classList.add('on');
+  $('#pinLabel').classList.add('on');
+  $('#pinLabel').textContent = 'KEEP FRONT';
   $('#pin').addEventListener('click', async () => {
     try {
       await nativeWindow.setAlwaysOnTop(!state.pinned);
@@ -526,7 +593,7 @@ buildScript();
 renderPrompt();
 requestAnimationFrame(tick);
 window.addEventListener('resize', renderPrompt);
-startCam();
+listCameras();
 </script>
 </body>
 </html>
